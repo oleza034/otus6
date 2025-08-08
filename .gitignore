@@ -1,2 +1,10 @@
-.idea
-.venv
+.idea/
+.venv/
+.python-version
+pyproject.toml
+uv.lock
+*.log
+logs/
+downloads/
+__pycache__/
+allure-results
