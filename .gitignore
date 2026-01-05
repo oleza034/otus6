@@ -1,2 +1,6 @@
 .idea
-.venv
+.venv/
+__py*/
+.py*/
+*.txt
+*.log
