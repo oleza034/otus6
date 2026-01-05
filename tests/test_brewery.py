@@ -53,6 +53,9 @@ def check_field_presence(result: list[dict]):
 
 
 def check_results(result: list[dict], params: dict[str, str | int | float], method='list'):
+    """
+    Проверка соответствия результатов параметрам поиска и сортировки
+    """
     logger.debug(f'check_results({params=}) started...')
     fields = {'type': 'brewery_type', 'postal': 'postal_code'}
     msg = f'result = {type(result).__name__})'
@@ -62,6 +65,7 @@ def check_results(result: list[dict], params: dict[str, str | int | float], meth
         msg = f'{msg[:-1]} of {len(result)})'
     logger.debug(msg)
 
+    # Проверка параметров page + per_page
     if page := params.get('page'):
         logger.debug(f'checking {page=}')
         # берём другую страницу и проверяем, что результаты отличаются
@@ -77,16 +81,21 @@ def check_results(result: list[dict], params: dict[str, str | int | float], meth
         assert ids != ids1, f'Результаты на странице {page} и {page1} идентичны'
         params.pop('page')
 
+    # Проверка параметров per_page и size
     if pp := params.get('per_page', params.get('size')):
         logger.debug(f'checking {pp=}')
         assert len(result) == pp, f'Неверное количество напитков в ответе {len(result)}. Ожидается {pp}'
         params.pop('per_page' if 'per_page' in params else 'size')
 
+    # Остальные параметры
     logger.debug('other checks...')
+    # Проверка сортировки по расстоянию
     if 'by_dist' in params:
+        # Предыдущий (нулевой) результат
         x0 = params.pop('by_dist')
         x1 = f'{result[0].get("latitude")},{result[0].get("longitude")}'
 
+        # Проверка, что следующее расстояние (x2) >= предыдущего (x1)
         for i in range(1, len(result)):
             r = result[i]
             x2 = f'{r.get("latitude", "Не указана")},{r.get("longitude", "Не указана")}'
@@ -98,12 +107,15 @@ def check_results(result: list[dict], params: dict[str, str | int | float], meth
                 logger.info(f'coordinate[{i}]={x2}; coordinate[{i-1}]={x1}; base_coordinate={x0}')
                 fail(f'Точка {i} находится ближе к базовой, чем {i-1}; удалённость {d1} < {d0}')
             x1 = x2
+
+    # Сортировка результата по другим критериям, не by_dist
     elif sort := params.get('sort'):
         # Преобразуем параметр sort в набор ключей(полей) и проверяем сортировку
         if err := chk_sort(result, sort, fields):
             xfail(err, 'BUG-1')
         params.pop('sort')
 
+    # Проверка поиска по ID
     if 'by_ids' in params:
         ids = params.pop('by_ids').split(',')
         for i in range(len(result)):
@@ -287,24 +299,35 @@ def test_search_breweries(query: str, params: dict[str, int]):
                  id='by_type=micro'),
 ])
 def test_meta(params: dict[str, str], expected: dict[str, str | dict]):
-    """Test metadata"""
+    """
+    Test metadata
+    :param params: отправляемые параметры в запросе
+    :param expected: Ожидаемые значения в ответе. "*" - любое значение
+    """
     result = metadata(params)
 
+    # перебираем ожидаемые значения
     for k, v in expected.items():
         assert k in result, f'В ответе отсутствует ключ {k!r}'
         if v == '*':
+            # * = любое значение. Мы проверили, что параметр присутствует и этого достаточно
             continue
         value = result[k]
         if not isinstance(v, dict):
+            # Проверяем, что фактическое значение value соответствует ожидаемому v
             assert value == v, f'Неверное значение {k}={value!r}. Ожидается {v!r}'
             continue
         for k1, v1 in v.items():
+            # Проверка дочерних значений - аналогично значениям верхнего уровня
             assert k1 in value, f'Отсутствует параметр {k1!r} внутри {k!r}'
             if v1 == '*':
+                # * = любое значение. Мы проверили, что параметр присутствует и этого достаточно
                 continue
             try:
+                # Проверяем, что фактическое значение value[k1] соответствует ожидаемому v1,
                 assert value[k1] == v1, f'Значение {k}: {k1}={value[k1]!r} отличается от {v1!r}'
             except AssertionError:
+                # Учитываем известный баг, что параметр per_page не работает в запросах Metadata
                 if 'per_page' in params:
                     xfail('Не работает параметр per_page в запросах Metadata', 'BUG-4')
                 raise

@@ -5,33 +5,41 @@ from tests.common import xfail
 
 def is_url(value):
     if isinstance(value, str):
-        return value.startswith('https://')
+        return value.startswith('https://') and '.' in value
     if isinstance(value, list):
         return all([is_url(v) for v in value])
     return False
 
 
 def chk_breed(response: str | list, breed: str, sub_breed=None, status=200):
+    """Проверка, что в ответе response содержится порода, указанная в поиске (breed, sub_breed)"""
     if not (breed and status == 200):
+        # Негативные запросы и запросы без породы не проверяем
         return None
     if isinstance(response, str):
+        # Если ответ - строка, она должна содержать породу и дочернюю породу, если они указаны
         assert breed in response, f'Ответ от сервера {response} не содержит искомую породу {breed}'
         if sub_breed:
             assert sub_breed in response, (f'Ответ от сервера {response} '
                                            f'не содержит разновидность породы {breed} {sub_breed}')
     elif isinstance(response, list):
+        # Если ответ - список, проверяем каждую строку внутри него
         for r in response:
             chk_breed(r, breed, sub_breed=sub_breed, status=status)
     return None
 
 
 def base_check(result, expected_type='list', count=None):
-    """Gets and checks server response"""
+    """Базовая проверка ответа сервера"""
+    # Проверяем, что ответ непустой
     assert result, 'Получен пустой ответ от сервера'
+    # Тип ответа должен соответствовать ожидаемому
     assert (t := type(result).__name__) == expected_type, \
         f'Неверный тип ответа от сервера {t}. Ожидается {expected_type}'
     if expected_type in ('list', 'str'):
+        # Дополнительные проверки: ответ должен содержать ссылку на картинку
         assert is_url(result), 'Ответ от сервера не содержит ссылку на изображение породы'
+        # Проверка соответствия числа ответов ожидаемому
         if isinstance(result, list) and count and isinstance(count, int):
             length = len(result)
             assert length == count, f'Неверное число ответов от сервера {length}. Ожидается {count}'

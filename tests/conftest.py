@@ -1,21 +1,9 @@
 import logging
 import pytest
-from datetime import datetime
-from os.path import join as path_join, dirname
-from pathlib import Path
 
 
 LOG_WIDTH = 100
 logger = logging.getLogger()
-
-
-def init_log():
-    path = Path(path_join(dirname(__file__), 'log'))
-    path.mkdir(parents=True, exist_ok=True)
-    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-    log_file = path_join(path, f'test_{ts}.log')
-    logging.basicConfig(filename=log_file, format='%(asctime)s - %(levelname)s - %(message)s')
-    return log_file
 
 
 @pytest.fixture(autouse=True)

@@ -7,7 +7,7 @@ logger = getLogger(__name__)
 
 
 def test_request(url, status):
-    """Test for response status code for URL"""
+    """Открытие ссылки url и проверка статуса ответа"""
     expected_status = status
     try:
         logger.info(f'requesting {url} with {expected_status=}')
